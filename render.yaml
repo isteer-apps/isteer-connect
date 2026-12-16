@@ -1,5 +1,5 @@
 # Render Blueprint for the backend (Dashboard → New → Blueprint → pick this repo).
-# Fill the "sync: false" values in the Render dashboard.
+# Only secrets are "sync: false" (you paste them in the Render dashboard). Everything else is public config.
 services:
   - type: web
     name: isteer-api
@@ -9,26 +9,37 @@ services:
     region: singapore
     healthCheckPath: /actuator/health
     envVars:
-      - { key: DATABASE_URL, sync: false }
-      - { key: DATABASE_USERNAME, sync: false }
+      # --- database (Neon) ---
+      - { key: DATABASE_URL, value: "jdbc:postgresql://ep-super-cloud-bib29kp0.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require" }
+      - { key: DATABASE_USERNAME, value: neondb_owner }
+      - { key: DATABASE_POOL_SIZE, value: "5" }
       - { key: DATABASE_PASSWORD, sync: false }
+      # --- security ---
       - { key: JWT_SECRET, sync: false }
-      - { key: BOOTSTRAP_ADMIN_EMAILS, sync: false }
-      - { key: CORS_ALLOWED_ORIGINS, sync: false }
-      - { key: PUBLIC_APP_URL, sync: false }
+      - { key: BOOTSTRAP_ADMIN_EMAILS, value: murari.u@isteer.com }
+      - { key: CORS_ALLOWED_ORIGINS, value: "https://isteer-connect.vercel.app" }
+      - { key: PUBLIC_APP_URL, value: "https://isteer-connect.vercel.app" }
+      # --- email (Brevo) ---
       - { key: SMTP_HOST, value: smtp-relay.brevo.com }
       - { key: SMTP_PORT, value: "587" }
       - { key: SMTP_USERNAME, sync: false }
       - { key: SMTP_PASSWORD, sync: false }
       - { key: MAIL_FROM, sync: false }
+      # --- files (Supabase Storage, S3 protocol) ---
       - { key: STORAGE_TYPE, value: s3 }
-      - { key: STORAGE_PUBLIC_BASE_URL, sync: false }
-      - { key: S3_BUCKET, sync: false }
-      - { key: S3_ENDPOINT, sync: false }
-      - { key: S3_REGION, value: auto }
+      - { key: S3_BUCKET, value: media }
+      - { key: S3_ENDPOINT, value: "https://byazscvsathtqcgcafca.storage.supabase.co/storage/v1/s3" }
+      - { key: S3_REGION, value: ap-northeast-1 }
+      - { key: S3_PATH_STYLE, value: "true" }
+      - { key: STORAGE_PUBLIC_BASE_URL, value: "https://byazscvsathtqcgcafca.supabase.co/storage/v1/object/public/media" }
       - { key: S3_ACCESS_KEY, sync: false }
       - { key: S3_SECRET_KEY, sync: false }
+      - { key: MAX_VIDEO_MB, value: "50" }
+      - { key: MAX_UPLOAD_MB, value: "55" }
+      # --- push ---
       - { key: VAPID_PUBLIC_KEY, sync: false }
       - { key: VAPID_PRIVATE_KEY, sync: false }
-      - { key: VAPID_SUBJECT, value: "mailto:it@isteer.com" }
+      - { key: VAPID_SUBJECT, value: "mailto:murari.u@isteer.com" }
+      # --- app ---
       - { key: APP_TIMEZONE, value: Asia/Kolkata }
+      - { key: JAVA_OPTS, value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1" }
