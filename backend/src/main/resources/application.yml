@@ -47,6 +47,7 @@ spring:
 management:
   endpoints.web.exposure.include: health,info
   endpoint.health.probes.enabled: true
+  health.mail.enabled: ${MAIL_HEALTH_ENABLED:false}
 
 app:
   name: ${APP_NAME:iSteer}
