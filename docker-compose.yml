@@ -1,0 +1,35 @@
+# Runs the whole app on one machine: database, API, PWA (nginx) and a test mail inbox.
+#   cp backend/.env.example backend/.env   (fill JWT_SECRET, VAPID keys)
+#   docker compose up -d --build
+# App: http://localhost:8088   Test inbox (OTP emails): http://localhost:8025
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: isteer, POSTGRES_USER: isteer, POSTGRES_PASSWORD: isteer }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U isteer"], interval: 5s, retries: 10 }
+
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025"]
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/isteer
+      DATABASE_USERNAME: isteer
+      DATABASE_PASSWORD: isteer
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      CORS_ALLOWED_ORIGINS: http://localhost:8088
+      PUBLIC_APP_URL: http://localhost:8088
+    volumes: [uploads:/data/uploads]
+    depends_on: { db: { condition: service_healthy } }
+
+  web:
+    build: ./frontend
+    ports: ["8088:80"]
+    depends_on: [api]
+
+volumes: { db: {}, uploads: {} }

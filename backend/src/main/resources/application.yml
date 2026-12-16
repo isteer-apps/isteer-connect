@@ -1,0 +1,93 @@
+# Every environment-specific value comes from an environment variable, so moving
+# to iSteer's own cloud is a matter of changing .env, not code.
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: isteer-connect-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/isteer}
+    username: ${DATABASE_USERNAME:isteer}
+    password: ${DATABASE_PASSWORD:isteer}
+    hikari:
+      maximum-pool-size: ${DATABASE_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 64
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_MB:110}MB
+      max-request-size: ${MAX_UPLOAD_MB:110}MB
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+  jackson:
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints.web.exposure.include: health,info
+  endpoint.health.probes.enabled: true
+
+app:
+  name: ${APP_NAME:iSteer}
+  public-url: ${PUBLIC_APP_URL:http://localhost:5173}
+  allowed-email-domain: ${ALLOWED_EMAIL_DOMAIN:isteer.com}
+  bootstrap-admin-emails: ${BOOTSTRAP_ADMIN_EMAILS:}
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173,http://127.0.0.1:4173}
+  timezone: ${APP_TIMEZONE:Asia/Kolkata}
+  seed-communities: ${SEED_COMMUNITIES:Cultural,Tennis,Cricket,SOIE}
+  jwt:
+    secret: ${JWT_SECRET:change-me-to-a-long-random-string-of-at-least-64-characters-0123456789}
+    access-minutes: ${JWT_ACCESS_MINUTES:20}
+    refresh-days: ${JWT_REFRESH_DAYS:45}
+  otp:
+    minutes-valid: 10
+    resend-seconds: 45
+    max-per-hour: 6
+    max-attempts: 5
+    log-to-console: ${OTP_LOG_TO_CONSOLE:false}
+  mail:
+    from: ${MAIL_FROM:iSteer <no-reply@isteer.com>}
+  storage:
+    type: ${STORAGE_TYPE:local}          # local | s3
+    local-dir: ${STORAGE_LOCAL_DIR:./data/uploads}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:}   # e.g. https://media.isteer.com (s3) ; empty = /files on this server
+    s3:
+      bucket: ${S3_BUCKET:}
+      region: ${S3_REGION:auto}
+      endpoint: ${S3_ENDPOINT:}          # R2: https://<account>.r2.cloudflarestorage.com ; AWS: leave empty
+      access-key: ${S3_ACCESS_KEY:}
+      secret-key: ${S3_SECRET_KEY:}
+      path-style: ${S3_PATH_STYLE:false}
+  media:
+    max-image-mb: 15
+    max-video-mb: ${MAX_VIDEO_MB:100}
+    max-file-mb: 25
+  push:
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:it@isteer.com}
+  stories:
+    hours: 24
+  celebrations:
+    cron: ${CELEBRATIONS_CRON:0 0 9 * * *}
