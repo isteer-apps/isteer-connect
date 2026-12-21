@@ -1,0 +1,5 @@
+node_modules
+user/dist
+admin/dist
+.env
+.env.local

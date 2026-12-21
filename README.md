@@ -14,6 +14,11 @@ isteer-app/
 └── render.yaml         one-click backend on Render
 ```
 
+## iSteer Pulse (daily APO record)
+
+The repo also contains **iSteer Pulse** (`pulse/`): an employee app and an admin app for the daily
+Activity, Progress & Outcome record, served by the same API. See [docs/PULSE.md](docs/PULSE.md).
+
 ## Features
 
 **Sign-up and login**

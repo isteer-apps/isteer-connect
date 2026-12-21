@@ -1,0 +1,29 @@
+# Wakes the free Render API at the times background jobs are due (India time).
+# Once awake, the server runs due jobs on its own timer within a minute: the 6 PM Pulse
+# reminder, the weekly Pulse report, birthday/anniversary posts and scheduled announcements.
+# Every job runs at most once per day/week, so extra wake-ups are harmless.
+name: Wake API for scheduled jobs
+on:
+  schedule:
+    - cron: '32 3 * * *'    # 09:02 IST – celebrations, weekly report (Monday 9 AM by default)
+    - cron: '32 12 * * *'   # 18:02 IST – Pulse evening reminder
+  workflow_dispatch: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Wake the API and keep it up while jobs run
+        env:
+          API: https://isteer-api.onrender.com
+          JOB_TOKEN: ${{ secrets.PULSE_JOB_TOKEN }}
+        run: |
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$API/actuator/health" || true)
+            echo "health: $code"; [ "$code" = "200" ] && break; sleep 10
+          done
+          if [ -n "$JOB_TOKEN" ]; then
+            curl -s --max-time 90 -X POST -H "X-Job-Token: $JOB_TOKEN" "$API/api/internal/tick"; echo
+          else
+            sleep 150; curl -s -o /dev/null -w 'health again: %{http_code}\n' "$API/actuator/health"
+          fi
