@@ -10,5 +10,6 @@ import java.util.Optional;
 public interface PushSubscriptionRepo extends JpaRepository<PushSubscription, Long> {
     Optional<PushSubscription> findByEndpoint(String endpoint);
     List<PushSubscription> findByUserIdIn(Collection<Long> ids);
+    List<PushSubscription> findByUserIdInAndApp(Collection<Long> ids, String app);
     void deleteByEndpoint(String endpoint);
 }

@@ -46,6 +46,7 @@ public class InboxController {
     public ResponseEntity<Void> subscribe(@Valid @RequestBody Dto.PushSubReq r) {
         PushSubscription s = pushSubs.findByEndpoint(r.endpoint()).orElseGet(PushSubscription::new);
         s.setUserId(Me.id()); s.setEndpoint(r.endpoint()); s.setP256dh(r.p256dh()); s.setAuth(r.auth());
+        s.setApp(r.app() == null ? "CONNECT" : r.app());
         s.setUserAgent(r.userAgent() == null ? null : r.userAgent().substring(0, Math.min(300, r.userAgent().length())));
         pushSubs.save(s);
         return ResponseEntity.noContent().build();

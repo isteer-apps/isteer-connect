@@ -18,5 +18,6 @@ public class PushSubscription {
     private String p256dh;
     private String auth;
     private String userAgent;
+    private String app = "CONNECT";
     private Instant createdAt = Instant.now();
 }

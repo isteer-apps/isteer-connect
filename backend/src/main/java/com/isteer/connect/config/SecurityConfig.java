@@ -37,7 +37,7 @@ public class SecurityConfig {
             .headers(h -> h.frameOptions(f -> f.deny()))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/auth/**", "/api/config", "/files/**", "/ws/**", "/actuator/health/**", "/actuator/health", "/error").permitAll()
+                .requestMatchers("/api/auth/**", "/api/config", "/api/internal/**", "/files/**", "/ws/**", "/actuator/health/**", "/actuator/health", "/error").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())

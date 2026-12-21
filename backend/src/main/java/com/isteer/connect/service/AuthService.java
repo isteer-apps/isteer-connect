@@ -130,6 +130,34 @@ public class AuthService {
         u.setPasswordHash(encoder.encode(req.newPassword()));
     }
 
+    /** Signs a user in (new refresh token + access token). Used by iSteer Pulse's code-based login too. */
+    @Transactional
+    public Dto.AuthRes issueTokens(User u, String userAgent) {
+        u.setLastSeenAt(Instant.now());
+        return issue(u, userAgent);
+    }
+
+    /** Creates an account for someone who proved their email with a code but has never signed up (no password yet). */
+    @Transactional
+    public User createFromVerifiedEmail(String email, String fullName) {
+        if (users.existsByEmailIgnoreCase(email)) return users.findByEmailIgnoreCase(email).orElseThrow();
+        String local = email.substring(0, email.indexOf('@')).replaceAll("[^a-z0-9._]", "");
+        if (local.length() > 24) local = local.substring(0, 24);
+        if (local.length() < 3) local = local + "user";
+        String username = local;
+        for (int i = 2; users.existsByUsernameIgnoreCase(username); i++) username = local + i;
+        User u = new User();
+        u.setEmail(email);
+        u.setUsername(username);
+        u.setFullName(fullName.trim());
+        // No usable password: they sign in with an email code, or set one later with "Forgot password".
+        u.setPasswordHash(encoder.encode(JwtService.randomToken()));
+        if (props.adminEmails().stream().anyMatch(a -> a.equalsIgnoreCase(email))) u.setRole(Enums.Role.ADMIN);
+        users.save(u);
+        communities.onUserCreated(u);
+        return u;
+    }
+
     private Dto.AuthRes issue(User u, String userAgent) {
         String raw = JwtService.randomToken();
         RefreshToken rt = new RefreshToken();

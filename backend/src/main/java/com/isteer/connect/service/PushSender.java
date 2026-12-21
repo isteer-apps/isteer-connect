@@ -51,8 +51,18 @@ public class PushSender {
 
     @Async
     public void send(Collection<Long> userIds, String title, String body, String url, String tag) {
+        deliver("CONNECT", userIds, title, body, url, tag);
+    }
+
+    /** Sends to the devices registered for one app only (CONNECT, PULSE or PULSE_ADMIN). */
+    @Async
+    public void sendTo(String app, Collection<Long> userIds, String title, String body, String url, String tag) {
+        deliver(app, userIds, title, body, url, tag);
+    }
+
+    private void deliver(String app, Collection<Long> userIds, String title, String body, String url, String tag) {
         if (push == null || userIds.isEmpty()) return;
-        List<PushSubscription> list = subs.findByUserIdIn(userIds);
+        List<PushSubscription> list = subs.findByUserIdInAndApp(userIds, app);
         byte[] payload;
         try {
             payload = json.writeValueAsBytes(Map.of("title", title, "body", body == null ? "" : truncate(body), "url", url == null ? "/" : url,

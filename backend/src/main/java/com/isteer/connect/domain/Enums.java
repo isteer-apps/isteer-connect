@@ -4,7 +4,7 @@ public final class Enums {
     private Enums() {}
     public enum Role { USER, ADMIN }
     public enum UserStatus { ACTIVE, ALUMNI, DEACTIVATED }
-    public enum OtpPurpose { SIGNUP, RESET }
+    public enum OtpPurpose { SIGNUP, RESET, LOGIN }
     public enum CommunityType { NORMAL, GLOBAL, ALUMNI }
     public enum CommunityStatus { PENDING, ACTIVE, REJECTED }
     public enum MemberRole { OWNER, MODERATOR, MEMBER }

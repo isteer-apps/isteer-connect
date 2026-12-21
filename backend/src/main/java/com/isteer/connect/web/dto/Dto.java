@@ -105,7 +105,8 @@ public final class Dto {
     // ---------- notifications ----------
     public record NotificationDto(Long id, String type, String title, String body, String link, UserSummary actor, boolean read, Instant createdAt) {}
     public record Unread(long notifications, long dms) {}
-    public record PushSubReq(@NotBlank @Size(max = 1000) String endpoint, @NotBlank String p256dh, @NotBlank String auth, @Size(max = 300) String userAgent) {}
+    public record PushSubReq(@NotBlank @Size(max = 1000) String endpoint, @NotBlank String p256dh, @NotBlank String auth, @Size(max = 300) String userAgent,
+                             @Pattern(regexp = "CONNECT|PULSE|PULSE_ADMIN") String app) {}
     public record PushUnsubReq(@NotBlank String endpoint) {}
 
     // ---------- home ----------

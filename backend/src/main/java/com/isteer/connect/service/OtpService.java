@@ -45,7 +45,7 @@ public class OtpService {
         repo.save(otp);
 
         if (cfg.logToConsole() || !mail.configured()) log.warn("[DEV ONLY] {} code for {}: {}", purpose, email, code);
-        mail.sendOtp(email, code, purpose == OtpPurpose.RESET);
+        mail.sendOtp(email, code, purpose);
     }
 
     /** Checks and consumes the latest code. */

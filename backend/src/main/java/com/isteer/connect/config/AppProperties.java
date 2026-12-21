@@ -21,7 +21,8 @@ public record AppProperties(
         Media media,
         Push push,
         Stories stories,
-        Celebrations celebrations) {
+        Celebrations celebrations,
+        Pulse pulse) {
 
     public record Jwt(String secret, int accessMinutes, int refreshDays) {}
     public record Otp(int minutesValid, int resendSeconds, int maxPerHour, int maxAttempts, boolean logToConsole) {}
@@ -32,6 +33,8 @@ public record AppProperties(
     public record Push(String vapidPublicKey, String vapidPrivateKey, String subject) {}
     public record Stories(int hours) {}
     public record Celebrations(String cron) {}
+    /** iSteer Pulse (daily APO record): where its two apps live, used in emails and push links. */
+    public record Pulse(String userUrl, String adminUrl) {}
 
     public List<String> adminEmails() { return split(bootstrapAdminEmails); }
     public List<String> corsOrigins() { return split(corsAllowedOrigins); }
