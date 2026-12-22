@@ -16,4 +16,8 @@ public interface CommunityRepo extends JpaRepository<Community, Long> {
     List<Community> findByStatusOrderByCreatedAtAsc(Enums.CommunityStatus status);
     List<Community> findByCreatedByIdAndStatus(Long userId, Enums.CommunityStatus status);
     long countByStatus(Enums.CommunityStatus status);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query(value = "delete from communities where id = :id", nativeQuery = true)
+    int deleteHard(Long id);
 }

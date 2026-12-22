@@ -18,4 +18,6 @@ public class StoryView {
     @JoinColumn(name = "viewer_id")
     private User viewer;
     private Instant viewedAt = Instant.now();
+    private boolean liked;
+    private Instant likedAt;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, LogOut, Bell, Lock } from 'lucide-react';
 import TopBar from '../components/TopBar';
+import ContactAdmin from '../components/ContactAdmin';
 import Avatar from '../components/Avatar';
 import AvatarCropper from '../components/AvatarCropper';
 import { api, uploadFile } from '../api/client';
@@ -70,6 +71,7 @@ export default function Settings() {
           <button className="btn btn-secondary" disabled={!pw.current || pw.next.length < 8}>Update password</button>
         </form>
 
+        <ContactAdmin />
         <button className="btn btn-secondary" style={{ color: 'var(--danger)' }} onClick={signOut}><LogOut size={18} />Sign out</button>
       </div>
       {crop && <AvatarCropper src={crop} onCancel={() => setCrop(null)} onDone={setAvatar} />}

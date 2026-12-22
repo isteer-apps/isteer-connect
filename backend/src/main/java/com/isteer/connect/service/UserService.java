@@ -61,12 +61,19 @@ public class UserService {
         return views.users(users.search(q == null ? "" : q.trim(), PageRequest.of(0, Math.min(Math.max(limit, 1), 100))));
     }
 
+    /** iSteer admins people can message for help ("Contact admin"). */
+    @Transactional(readOnly = true)
+    public List<Dto.UserSummary> admins() {
+        return views.users(users.findByRoleAndStatus(Enums.Role.ADMIN, Enums.UserStatus.ACTIVE).stream()
+                .sorted(Comparator.comparing(User::getFullName)).toList());
+    }
+
     @Transactional(readOnly = true)
     public Dto.Profile profile(String username) {
         User u = byUsername(username);
         Instant now = Instant.now();
         var mine = members.findByUserId(u.getId()).stream()
-                .filter(m -> m.isApproved() && m.getCommunity().getStatus() == Enums.CommunityStatus.ACTIVE && !m.getCommunity().isGlobal())
+                .filter(m -> m.isApproved() && m.getCommunity().getStatus() == Enums.CommunityStatus.ACTIVE && !m.getCommunity().isGlobal() && !m.getCommunity().isHidden())
                 .map(m -> views.ref(m.getCommunity())).sorted(Comparator.comparing(Dto.CommunityRef::name)).toList();
         var counts = new Dto.Counts(mine.size(), stories.countByAuthorIdAndDeletedAtIsNullAndExpiresAtBefore(u.getId(), now),
                 posts.countByAuthorIdAndDeletedAtIsNull(u.getId()));

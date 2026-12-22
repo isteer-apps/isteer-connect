@@ -30,7 +30,8 @@ public class StoryService {
 
     @Transactional(readOnly = true)
     public Dto.StoriesRes all(Long me) {
-        List<Story> list = stories.active(Instant.now());
+        List<Story> list = stories.active(Instant.now()).stream()
+                .filter(s -> s.getCommunity() == null || !s.getCommunity().isHidden()).toList();
         Ctx ctx = ctx(list, me);
         Map<String, List<Story>> byKey = new LinkedHashMap<>();
         for (Story s : list) {
@@ -122,7 +123,25 @@ public class StoryService {
         Story s = mine(storyId, me);
         List<StoryView> list = storyViews.viewers(s.getId());
         Set<Long> ws = views.activeStoryAuthors(list.stream().map(v -> v.getViewer().getId()).toList());
-        return list.stream().map(v -> new Dto.Viewer(views.user(v.getViewer(), ws), v.getViewedAt())).toList();
+        return list.stream().map(v -> new Dto.Viewer(views.user(v.getViewer(), ws), v.getViewedAt(), v.isLiked())).toList();
+    }
+
+    /** Like or unlike a story. Returns true when it was just liked (so the author can be told once). */
+    @Transactional
+    public boolean like(Long storyId, Long me, boolean on) {
+        Story s = requireActive(storyId);
+        if (s.getAuthor().getId().equals(me)) throw ApiException.badRequest("You can't like your own story.");
+        StoryView v = storyViews.findByStoryIdAndViewerId(storyId, me).orElseGet(() -> {
+            StoryView n = new StoryView();
+            n.setStoryId(storyId);
+            n.setViewer(users.getReferenceById(me));
+            return n;
+        });
+        boolean changed = v.isLiked() != on;
+        v.setLiked(on);
+        v.setLikedAt(on ? Instant.now() : null);
+        try { storyViews.saveAndFlush(v); } catch (DataIntegrityViolationException e) { return false; }
+        return changed && on;
     }
 
     @Transactional
@@ -131,6 +150,9 @@ public class StoryService {
         if (!admin && !s.getAuthor().getId().equals(me)) throw ApiException.forbidden("You can only delete your own stories.");
         s.setDeletedAt(Instant.now());
     }
+
+    @Transactional
+    public void deleteForCommunity(Long communityId) { stories.deleteByCommunity(communityId); }
 
     public Story requireActive(Long id) {
         return stories.findById(id).filter(s -> s.getDeletedAt() == null).orElseThrow(() -> ApiException.notFound("Story not found."));
@@ -142,23 +164,23 @@ public class StoryService {
         return s;
     }
 
-    private record Ctx(Set<Long> seen, Map<Long, Long> viewCounts, Set<Long> withStory) {}
+    private record Ctx(Set<Long> seen, Map<Long, Long> viewCounts, Set<Long> withStory, Set<Long> liked) {}
 
     private Ctx ctx(List<Story> list, Long me) {
-        if (list.isEmpty()) return new Ctx(Set.of(), Map.of(), Set.of());
+        if (list.isEmpty()) return new Ctx(Set.of(), Map.of(), Set.of(), Set.of());
         List<Long> ids = list.stream().map(Story::getId).toList();
         Set<Long> seen = new HashSet<>(storyViews.seen(me, ids));
         List<Long> mineIds = list.stream().filter(s -> s.getAuthor().getId().equals(me)).map(Story::getId).toList();
         Map<Long, Long> counts = new HashMap<>();
         if (!mineIds.isEmpty()) for (Object[] r : storyViews.counts(mineIds)) counts.put((Long) r[0], (Long) r[1]);
         Set<Long> ws = views.activeStoryAuthors(list.stream().map(s -> s.getAuthor().getId()).collect(Collectors.toSet()));
-        return new Ctx(seen, counts, ws);
+        return new Ctx(seen, counts, ws, new HashSet<>(storyViews.liked(me, ids)));
     }
 
     private Dto.StoryDto dto(Story s, Ctx ctx, Long me) {
         boolean mine = s.getAuthor().getId().equals(me);
         return new Dto.StoryDto(s.getId(), views.user(s.getAuthor(), ctx.withStory), views.ref(s.getCommunity()), s.getMediaUrl(), s.getMediaType(),
                 s.getText(), s.getBgColor(), s.getCreatedAt(), s.getExpiresAt(), mine || ctx.seen.contains(s.getId()),
-                mine ? ctx.viewCounts.getOrDefault(s.getId(), 0L) : null);
+                mine ? ctx.viewCounts.getOrDefault(s.getId(), 0L) : null, ctx.liked.contains(s.getId()));
     }
 }

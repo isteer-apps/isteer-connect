@@ -46,6 +46,7 @@ public class CommunityService {
     public Community requireAccess(Long communityId, Long userId, boolean admin) {
         Community c = require(communityId);
         if (c.getStatus() != CommunityStatus.ACTIVE && !admin) throw ApiException.forbidden("This community isn't live yet.");
+        if (c.isHidden() && !admin) throw ApiException.forbidden("This community has been hidden by an admin.");
         if (c.isGlobal() || admin) return c;
         boolean ok = membership(communityId, userId).map(CommunityMember::isApproved).orElse(false);
         if (!ok) throw ApiException.forbidden("Only approved members can see this. Ask to join first.");
@@ -65,7 +66,11 @@ public class CommunityService {
 
     // ---------- listing ----------
     @Transactional(readOnly = true)
-    public List<Dto.CommunitySummary> list(Long userId, boolean mineOnly) {
+    public List<Dto.CommunitySummary> list(Long userId, boolean mineOnly) { return list(userId, mineOnly, false); }
+
+    /** Communities a person can see. Hidden ones are only listed for iSteer admins. */
+    @Transactional(readOnly = true)
+    public List<Dto.CommunitySummary> list(Long userId, boolean mineOnly, boolean admin) {
         Map<Long, Long> counts = members.approvedCounts().stream().collect(Collectors.toMap(r -> (Long) r[0], r -> (Long) r[1]));
         Map<Long, CommunityMember> mine = members.findByUserId(userId).stream().collect(Collectors.toMap(m -> m.getCommunity().getId(), m -> m));
         Map<Long, Long> fresh = posts.newPostCounts(userId).stream().collect(Collectors.toMap(r -> (Long) r[0], r -> (Long) r[1]));
@@ -76,6 +81,7 @@ public class CommunityService {
         List<Dto.CommunitySummary> out = new ArrayList<>();
         for (Community c : list) {
             CommunityMember m = mine.get(c.getId());
+            if (c.isHidden() && !admin) continue;
             if (mineOnly && !c.isGlobal() && (m == null || !m.isApproved())) continue;
             out.add(summary(c, c.isGlobal() ? everyone : counts.getOrDefault(c.getId(), 0L), c.isGlobal() ? MemberStatus.APPROVED : m == null ? null : m.getStatus(),
                     m == null ? null : m.getRole(), fresh.getOrDefault(c.getId(), 0L)));
@@ -86,7 +92,7 @@ public class CommunityService {
 
     Dto.CommunitySummary summary(Community c, long memberCount, MemberStatus myStatus, MemberRole myRole, long newPosts) {
         return new Dto.CommunitySummary(c.getId(), c.getSlug(), c.getName(), c.getDescription(), c.getColor(), c.getIconUrl(), c.getType(),
-                c.getStatus(), memberCount, myStatus, myRole, newPosts);
+                c.getStatus(), memberCount, myStatus, myRole, newPosts, c.isHidden());
     }
 
     @Transactional(readOnly = true)
@@ -95,13 +101,15 @@ public class CommunityService {
         Optional<CommunityMember> m = membership(c.getId(), userId);
         boolean creator = c.getCreatedBy() != null && c.getCreatedBy().getId().equals(userId);
         if (c.getStatus() != CommunityStatus.ACTIVE && !admin && !creator) throw ApiException.notFound("Community not found.");
+        if (c.isHidden() && !admin) throw ApiException.notFound("Community not found.");
         long count = c.isGlobal() ? users.countByStatus(UserStatus.ACTIVE) : members.countByCommunityIdAndStatus(c.getId(), MemberStatus.APPROVED);
         List<User> preview = c.isGlobal() ? List.of() : members.recent(c.getId(), PageRequest.of(0, 5)).stream().map(CommunityMember::getUser).toList();
         MemberStatus st = c.isGlobal() ? MemberStatus.APPROVED : m.map(CommunityMember::getStatus).orElse(null);
         long unread = m.filter(CommunityMember::isApproved).map(x -> messages.unread(c.getId(), x.getLastReadMessagesAt() == null ? java.time.Instant.EPOCH : x.getLastReadMessagesAt(), userId)).orElse(0L);
         return new Dto.CommunityDetail(c.getId(), c.getSlug(), c.getName(), c.getDescription(), c.getColor(), c.getIconUrl(), c.getType(),
                 c.getStatus(), count, st, m.map(CommunityMember::getRole).orElse(null), m.map(CommunityMember::isMuted).orElse(false), unread,
-                views.users(preview), c.isGlobal() ? List.of() : stories.communityGroups(c.getId(), userId));
+                views.users(preview), c.isGlobal() ? List.of() : stories.communityGroups(c.getId(), userId), c.isHidden(),
+                !c.isGlobal() && canModerate(c, userId, admin), newMembers(c));
     }
 
     @Transactional(readOnly = true)
@@ -110,8 +118,18 @@ public class CommunityService {
         if (c.isGlobal()) return List.of();
         List<CommunityMember> list = members.approvedWithUsers(communityId);
         Set<Long> ws = views.activeStoryAuthors(list.stream().map(x -> x.getUser().getId()).toList());
-        return list.stream().map(x -> new Dto.MemberDto(views.user(x.getUser(), ws), x.getRole())).toList();
+        return list.stream().map(x -> new Dto.MemberDto(views.user(x.getUser(), ws), x.getRole(), x.getApprovedAt())).toList();
     }
+
+    /** People who joined in the last 14 days, newest first (up to 12). */
+    List<Dto.NewMember> newMembers(Community c) {
+        if (c.isGlobal()) return List.of();
+        Instant since = Instant.now().minus(java.time.Duration.ofDays(NEW_MEMBER_DAYS));
+        return members.recent(c.getId(), PageRequest.of(0, 12)).stream()
+                .filter(m -> m.getApprovedAt() != null && m.getApprovedAt().isAfter(since))
+                .map(m -> new Dto.NewMember(views.user(m.getUser()), m.getApprovedAt())).toList();
+    }
+    static final int NEW_MEMBER_DAYS = 14;
 
     // ---------- create / join ----------
     @Transactional
@@ -150,7 +168,7 @@ public class CommunityService {
             throw ApiException.forbidden("iSteer Alumni is for people who have moved on from iSteer.");
         if (membership(communityId, userId).isEmpty()) {
             addMember(c, me, MemberRole.MEMBER, MemberStatus.PENDING, null);
-            notifier.notify(adminIds(), me, "JOIN_REQUEST", me.getFullName() + " asked to join " + c.getName(), null, "/admin/approvals");
+            notifier.notify(approverIds(c, userId), me, "JOIN_REQUEST", me.getFullName() + " asked to join " + c.getName(), null, "/c/" + c.getSlug() + "?manage=requests");
         }
         return detail(c.getSlug(), userId, admin);
     }
@@ -170,7 +188,7 @@ public class CommunityService {
             addMember(c, u.get(), MemberRole.MEMBER, MemberStatus.PENDING, by);
             added++;
         }
-        if (added > 0) notifier.notify(adminIds(), by, "JOIN_REQUEST", by.getFullName() + " added " + added + (added == 1 ? " person" : " people") + " to " + c.getName(), "Waiting for your approval", "/admin/approvals");
+        if (added > 0) notifier.notify(approverIds(c, byUserId), by, "JOIN_REQUEST", by.getFullName() + " added " + added + (added == 1 ? " person" : " people") + " to " + c.getName(), "Waiting for approval", "/c/" + c.getSlug() + "?manage=requests");
     }
 
     @Transactional
@@ -188,6 +206,116 @@ public class CommunityService {
     @Transactional
     public void markPostsSeen(Long communityId, Long userId) {
         membership(communityId, userId).ifPresent(m -> m.setLastSeenPostsAt(Instant.now()));
+    }
+
+    // ---------- community admins: roles, removal, leaving, join requests ----------
+
+    /** iSteer admins plus this community's owner and admins (minus the person who caused it). */
+    List<Long> approverIds(Community c, Long except) {
+        Set<Long> ids = new LinkedHashSet<>(adminIds());
+        members.approvedWithUsers(c.getId()).stream().filter(m -> m.getRole() != MemberRole.MEMBER).forEach(m -> ids.add(m.getUser().getId()));
+        ids.remove(except);
+        return new ArrayList<>(ids);
+    }
+
+    private CommunityMember requireManager(Community c, Long byId, boolean admin) {
+        if (c.isGlobal()) throw ApiException.badRequest("iSteer Global has no members to manage.");
+        CommunityMember by = membership(c.getId(), byId).filter(CommunityMember::isApproved).orElse(null);
+        if (!admin && (by == null || by.getRole() == MemberRole.MEMBER)) throw ApiException.forbidden("Only community admins can do this.");
+        return by;
+    }
+
+    /** Make someone an admin, a member again, or the owner (the old owner becomes an admin). */
+    @Transactional
+    public List<Dto.MemberDto> setRole(Long communityId, Long targetId, MemberRole role, Long byId, boolean admin) {
+        Community c = require(communityId);
+        CommunityMember by = requireManager(c, byId, admin);
+        CommunityMember t = membership(communityId, targetId).filter(CommunityMember::isApproved)
+                .orElseThrow(() -> ApiException.notFound("This person isn't a member."));
+        boolean byOwner = admin || (by != null && by.getRole() == MemberRole.OWNER);
+        if (t.getRole() == role) return members(communityId);
+        if (role == MemberRole.OWNER) {
+            if (!byOwner) throw ApiException.forbidden("Only the owner can hand over ownership.");
+            members.approvedWithUsers(communityId).stream().filter(m -> m.getRole() == MemberRole.OWNER).forEach(m -> m.setRole(MemberRole.MODERATOR));
+        } else {
+            if (t.getRole() == MemberRole.OWNER) throw ApiException.badRequest("Make someone else the owner first.");
+            if (t.getRole() == MemberRole.MODERATOR && !byOwner && !t.getUser().getId().equals(byId))
+                throw ApiException.forbidden("Only the owner can change another admin.");
+        }
+        t.setRole(role);
+        User actor = users.findById(byId).orElse(null);
+        if (!targetId.equals(byId)) {
+            String title = role == MemberRole.OWNER ? "You're now the owner of " + c.getName()
+                    : role == MemberRole.MODERATOR ? "You're now an admin of " + c.getName() : "You're no longer an admin of " + c.getName();
+            notifier.notify(List.of(targetId), actor, "ROLE", title, null, "/c/" + c.getSlug());
+        }
+        return members(communityId);
+    }
+
+    @Transactional
+    public void removeMember(Long communityId, Long targetId, Long byId, boolean admin) {
+        Community c = require(communityId);
+        CommunityMember by = requireManager(c, byId, admin);
+        if (targetId.equals(byId)) throw ApiException.badRequest("Use Leave community to leave.");
+        CommunityMember t = membership(communityId, targetId).orElseThrow(() -> ApiException.notFound("This person isn't a member."));
+        if (t.getRole() == MemberRole.OWNER) throw ApiException.forbidden("The owner can't be removed. Hand over ownership first.");
+        boolean byOwner = admin || (by != null && by.getRole() == MemberRole.OWNER);
+        if (t.getRole() == MemberRole.MODERATOR && !byOwner) throw ApiException.forbidden("Only the owner can remove another admin.");
+        boolean wasApproved = t.isApproved();
+        members.delete(t);
+        if (wasApproved) notifier.notify(List.of(targetId), users.findById(byId).orElse(null), "REMOVED", "You were removed from " + c.getName(), null, "/communities");
+    }
+
+    @Transactional
+    public void leave(Long communityId, Long userId) {
+        Community c = require(communityId);
+        if (c.isGlobal()) throw ApiException.badRequest("Everyone at iSteer is part of iSteer Global.");
+        CommunityMember m = membership(communityId, userId).orElseThrow(() -> ApiException.badRequest("You're not a member of this community."));
+        if (m.getRole() == MemberRole.OWNER && m.isApproved()) {
+            long others = members.countByCommunityIdAndStatus(communityId, MemberStatus.APPROVED) - 1;
+            if (others > 0) throw ApiException.badRequest("You're the owner. Make someone else the owner before you leave.");
+        }
+        members.delete(m);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dto.JoinRequest> requestsFor(Long communityId, Long byId, boolean admin) {
+        Community c = require(communityId);
+        requireManager(c, byId, admin);
+        return members.findByCommunityIdAndStatus(communityId, MemberStatus.PENDING).stream()
+                .sorted(Comparator.comparing(CommunityMember::getRequestedAt))
+                .map(m -> new Dto.JoinRequest(views.user(m.getUser()), views.ref(c), m.getAddedBy() == null ? null : views.user(m.getAddedBy()), m.getRequestedAt())).toList();
+    }
+
+    @Transactional
+    public void decideJoinAsManager(Long communityId, Long userId, Long byId, boolean admin, boolean approve) {
+        Community c = require(communityId);
+        if (c.getStatus() != CommunityStatus.ACTIVE) throw ApiException.badRequest("The community must be approved first.");
+        requireManager(c, byId, admin);
+        decideJoin(communityId, userId, byId, approve);
+    }
+
+    // ---------- iSteer admins: hide / delete ----------
+
+    @Transactional(readOnly = true)
+    public List<Dto.CommunitySummary> allForAdmin(Long adminId) {
+        return list(adminId, false, true).stream().filter(c -> c.status() == CommunityStatus.ACTIVE).toList();
+    }
+
+    @Transactional
+    public void setHidden(Long communityId, boolean hidden) {
+        Community c = require(communityId);
+        if (c.getType() != CommunityType.NORMAL) throw ApiException.badRequest("iSteer Global and iSteer Alumni can't be hidden.");
+        c.setHidden(hidden);
+    }
+
+    /** Permanently deletes a community with its posts, messages, members and community stories. */
+    @Transactional
+    public void delete(Long communityId) {
+        Community c = require(communityId);
+        if (c.getType() != CommunityType.NORMAL) throw ApiException.badRequest("iSteer Global and iSteer Alumni can't be deleted.");
+        stories.deleteForCommunity(communityId);
+        communities.deleteHard(communityId);
     }
 
     // ---------- admin decisions ----------

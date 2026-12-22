@@ -25,4 +25,8 @@ public interface StoryRepo extends JpaRepository<Story, Long> {
 
     @Query("select distinct s.author.id from Story s where s.deletedAt is null and s.expiresAt > :now and s.author.id in :ids")
     List<Long> authorsWithActive(Collection<Long> ids, Instant now);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "delete from stories where community_id = :cid", nativeQuery = true)
+    int deleteByCommunity(Long cid);
 }

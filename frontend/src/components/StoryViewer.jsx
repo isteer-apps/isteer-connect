@@ -25,6 +25,7 @@ export default function StoryViewer({ groups, startGroup = 0, onClose, onSeen, o
   const [muted, setMuted] = useState(true);
   const [reply, setReply] = useState('');
   const [viewers, setViewers] = useState(null);
+  const [likes, setLikes] = useState({}); // storyId -> liked (local override)
   const videoRef = useRef();
   const raf = useRef();
   const started = useRef(0);
@@ -94,18 +95,28 @@ export default function StoryViewer({ groups, startGroup = 0, onClose, onSeen, o
     setPaused(true);
     try { setViewers(await api(`/stories/${story.id}/viewers`)); } catch (e) { toast(e.message); }
   };
+  const liked = likes[story.id] ?? !!story.liked;
+  const toggleLike = async () => {
+    const on = !liked;
+    setLikes((m) => ({ ...m, [story.id]: on }));
+    if (on && navigator.vibrate) navigator.vibrate(12);
+    try { await api(`/stories/${story.id}/like`, { method: on ? 'POST' : 'DELETE' }); story.liked = on; }
+    catch (e) { setLikes((m) => ({ ...m, [story.id]: !on })); toast(e.message); }
+  };
+  const block = (e) => e.preventDefault();
   const del = async () => {
     if (!window.confirm('Delete this story?')) return;
     try { await api(`/stories/${story.id}`, { method: 'DELETE' }); onDeleted?.(story.id); toast('Story deleted'); onClose(); } catch (e) { toast(e.message); }
   };
 
   return (
-    <div className="sv" role="dialog" aria-label="Story">
+    <div className="sv no-select" role="dialog" aria-label="Story" onContextMenu={block} onDragStart={block}>
       <div className="sv-frame" style={{ background: story.mediaType === 'TEXT' ? (story.bgColor || '#077BB1') : '#000' }}>
         <div className="sv-media">
-          {story.mediaType === 'IMAGE' && <img src={fileUrl(story.mediaUrl)} alt="" />}
+          {story.mediaType === 'IMAGE' && <img src={fileUrl(story.mediaUrl)} alt="" draggable={false} onContextMenu={block} />}
           {story.mediaType === 'VIDEO' && (
             <video ref={videoRef} key={story.id} src={fileUrl(story.mediaUrl)} autoPlay playsInline muted={muted}
+              controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture disableRemotePlayback onContextMenu={block}
               onTimeUpdate={(e) => setProgress(e.target.currentTime / (e.target.duration || 1))} onEnded={next} />
           )}
           {story.mediaType === 'TEXT' && <div className="sv-text">{story.text}</div>}
@@ -149,7 +160,9 @@ export default function StoryViewer({ groups, startGroup = 0, onClose, onSeen, o
               <label htmlFor="sreply" className="sr-only">Reply</label>
               <input id="sreply" value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setPaused(true)} onBlur={() => !reply && setPaused(false)}
                 onKeyDown={(e) => e.key === 'Enter' && sendReply(reply)} placeholder={`Reply to ${story.author.fullName.split(' ')[0]}…`} />
-              <button className="icon-btn" aria-label="Send a like" onClick={() => sendReply('❤️')}><Heart size={23} /></button>
+              <button className={`icon-btn sv-like${liked ? ' on' : ''}`} aria-label={liked ? 'Unlike story' : 'Like story'} aria-pressed={liked} onClick={toggleLike}>
+                <Heart size={24} fill={liked ? 'currentColor' : 'none'} />
+              </button>
               <button className="icon-btn" aria-label="Send reply" disabled={!reply.trim()} onClick={() => sendReply(reply)}><Send size={21} /></button>
             </>
           )}
@@ -162,6 +175,7 @@ export default function StoryViewer({ groups, startGroup = 0, onClose, onSeen, o
             {viewers.map((v) => (
               <Link key={v.user.id} to={`/u/${v.user.username}`} className="row" style={{ color: 'var(--ink)' }} onClick={onClose}>
                 <Avatar user={v.user} size={40} /><span className="col grow" style={{ gap: 0 }}><span className="small bold">{v.user.fullName}</span><span className="xs muted">{ago(v.viewedAt)}</span></span>
+                {v.liked && <Heart size={18} color="#ED4956" fill="#ED4956" aria-label="Liked" />}
               </Link>
             ))}
           </div>

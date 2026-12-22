@@ -17,7 +17,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class MediaService {
-    private static final Set<String> DOC_EXT = Set.of("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip");
+    private static final Set<String> DOC_EXT = Set.of("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip", "rtf", "odt", "ods", "odp", "md");
     private static final Map<String, String> IMG_EXT = Map.of("image/jpeg", "jpg", "image/png", "png", "image/webp", "webp",
             "image/gif", "gif", "image/heic", "heic", "image/heif", "heif", "image/avif", "avif");
     private final StorageService storage;

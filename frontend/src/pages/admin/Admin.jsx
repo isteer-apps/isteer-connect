@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, useNavigate, useParams, Link } from 'react-router-dom';
-import { Search, Megaphone, Check, X, Trash2, Clock } from 'lucide-react';
+import { Search, Megaphone, Check, X, Trash2, Clock, Eye, EyeOff, Users } from 'lucide-react';
 import TopBar from '../../components/TopBar';
 import Avatar, { Stone } from '../../components/Avatar';
 import Sheet from '../../components/Sheet';
@@ -12,7 +12,7 @@ import { useAuth } from '../../state/auth';
 import { ago, dayjs } from '../../lib/time';
 import { plural } from '../../lib/plural';
 
-const TABS = [['overview', 'Overview'], ['approvals', 'Approvals'], ['employees', 'Employees & tenure'], ['announcements', 'Announcements'], ['reports', 'Reports']];
+const TABS = [['overview', 'Overview'], ['approvals', 'Approvals'], ['communities', 'Communities'], ['employees', 'Employees & tenure'], ['announcements', 'Announcements'], ['reports', 'Reports']];
 
 export default function Admin() {
   const { section = 'overview' } = useParams();
@@ -28,6 +28,7 @@ export default function Admin() {
         </div>
         {section === 'overview' && <Overview />}
         {section === 'approvals' && <Approvals />}
+        {section === 'communities' && <AllCommunities />}
         {section === 'employees' && <Employees />}
         {section === 'announcements' && <Announcements />}
         {section === 'reports' && <Reports />}
@@ -50,6 +51,52 @@ function Overview() {
         </button>
       ))}
     </div>
+  );
+}
+
+function AllCommunities() {
+  const toast = useToast();
+  const list = useAsync(() => api('/admin/communities/all'), []);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(null);
+  const changed = () => window.dispatchEvent(new Event('communities:changed'));
+  const hide = async (c, hidden) => {
+    if (hidden && !window.confirm(`Hide ${c.name}? Members won't see it until you unhide it.`)) return;
+    setBusy(c.id);
+    try { await api(`/admin/communities/${c.id}`, { method: 'PATCH', body: { hidden } }); list.setData((d) => d.map((x) => (x.id === c.id ? { ...x, hidden } : x))); changed(); toast(hidden ? `${c.name} is hidden` : `${c.name} is visible again`); }
+    catch (e) { toast(e.message); } finally { setBusy(null); }
+  };
+  const del = async (c) => {
+    const typed = window.prompt(`Delete ${c.name} with all its posts, messages and ${plural(c.memberCount, 'member')}? This can't be undone.\n\nType the community name to confirm:`);
+    if (typed == null) return;
+    if (typed.trim().toLowerCase() !== c.name.toLowerCase()) { toast('Name did not match. Nothing was deleted.'); return; }
+    setBusy(c.id);
+    try { await api(`/admin/communities/${c.id}`, { method: 'DELETE' }); list.setData((d) => d.filter((x) => x.id !== c.id)); changed(); toast(`${c.name} deleted`); }
+    catch (e) { toast(e.message); } finally { setBusy(null); }
+  };
+  if (!list.data) return <Loading />;
+  const shown = list.data.filter((c) => c.type === 'NORMAL' && c.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <section className="col">
+      <div className="search-pill" style={{ maxWidth: 420 }}><Search size={18} /><input aria-label="Search communities" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search communities" /></div>
+      {shown.length === 0 && <div className="card"><Empty icon={Users} text="No communities match." /></div>}
+      <div className="card" style={{ overflow: 'hidden' }}>
+        {shown.map((c) => (
+          <div key={c.id} className="row admin-row" style={{ opacity: c.hidden ? 0.7 : 1 }}>
+            <Link to={`/c/${c.slug}`} className="row grow" style={{ color: 'var(--ink)', minWidth: 0 }}>
+              <CommunityIcon c={c} size={38} radius={10} />
+              <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <span className="small bold ellipsis">{c.name}{c.hidden && <span className="badge" style={{ marginLeft: 8 }}>Hidden</span>}</span>
+                <span className="xs muted">{plural(c.memberCount, 'member')}</span>
+              </span>
+            </Link>
+            <button className="btn btn-sm btn-secondary" disabled={busy === c.id} onClick={() => hide(c, !c.hidden)}>{c.hidden ? <><Eye size={15} />Unhide</> : <><EyeOff size={15} />Hide</>}</button>
+            <button className="icon-btn" style={{ color: 'var(--danger)' }} disabled={busy === c.id} onClick={() => del(c)} aria-label={`Delete ${c.name}`}><Trash2 size={18} /></button>
+          </div>
+        ))}
+      </div>
+      <p className="xs muted">iSteer Global and iSteer Alumni can't be hidden or deleted.</p>
+    </section>
   );
 }
 

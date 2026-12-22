@@ -7,6 +7,9 @@ export const BRAND = {
   splashOncePerDay: (import.meta.env.VITE_SPLASH_ONCE_PER_DAY ?? 'true') !== 'false'
 };
 
+/** Shown on your own profile. Bump on every release. */
+export const APP_VERSION = '2.0.122126';
+
 // Absolute backend origin when the API is NOT proxied through the same host.
 // Leave empty when Vercel rewrites /api and /files to the backend.
 export const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/$/, '');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bell, BellOff, Users, Plus, MessageSquare, Lock, Clock, UserPlus, Megaphone } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Bell, BellOff, Users, Plus, MessageSquare, Lock, Clock, UserPlus, Megaphone, MoreVertical, LogOut, EyeOff, Eye, Trash2, ShieldCheck, ShieldOff, Crown, UserMinus, Check, X, Sparkles } from 'lucide-react';
 import PostCard from '../components/PostCard';
 import Avatar from '../components/Avatar';
 import Sheet from '../components/Sheet';
@@ -22,9 +22,12 @@ export default function Community({ tab = 'posts' }) {
   const toast = useToast();
   const { isAdmin } = useAuth();
   const c = useAsync(() => api(`/communities/by-slug/${slug}`), [slug]);
-  const [members, setMembers] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [members, setMembers] = useState(params.get('manage') === 'requests' ? 'requests' : false);
+  const [menu, setMenu] = useState(false);
   const [viewer, setViewer] = useState(null);
   const com = c.data;
+  const changed = () => window.dispatchEvent(new Event('communities:changed'));
 
   if (c.loading && !com) return <Loading />;
   if (c.error) return <ErrorBox error={c.error} onRetry={c.reload} />;
@@ -36,6 +39,29 @@ export default function Community({ tab = 'posts' }) {
   const join = async () => {
     try { c.setData(await api(`/communities/${com.id}/join`, { method: 'POST' })); toast('Request sent. An admin will approve it.'); } catch (e) { toast(e.message); }
   };
+  const leave = async () => {
+    setMenu(false);
+    if (!window.confirm(`Leave ${com.name}? You'll need approval to join again.`)) return;
+    try { await api(`/communities/${com.id}/leave`, { method: 'POST' }); changed(); toast(`You left ${com.name}`); nav('/communities', { replace: true }); }
+    catch (e) { toast(e.message); }
+  };
+  const setHidden = async (hidden) => {
+    setMenu(false);
+    if (hidden && !window.confirm(`Hide ${com.name}? Members won't see it until you unhide it.`)) return;
+    try { await api(`/admin/communities/${com.id}`, { method: 'PATCH', body: { hidden } }); changed(); toast(hidden ? 'Community hidden' : 'Community is visible again'); c.reload(); }
+    catch (e) { toast(e.message); }
+  };
+  const remove = async () => {
+    setMenu(false);
+    const typed = window.prompt(`This deletes ${com.name} with all its posts, messages and members. It can't be undone.\n\nType the community name to confirm:`);
+    if (typed == null) return;
+    if (typed.trim().toLowerCase() !== com.name.toLowerCase()) { toast('Name did not match. Nothing was deleted.'); return; }
+    try { await api(`/admin/communities/${com.id}`, { method: 'DELETE' }); changed(); toast('Community deleted'); nav('/communities', { replace: true }); }
+    catch (e) { toast(e.message); }
+  };
+  const closeMembers = () => { setMembers(false); if (params.get('manage')) { params.delete('manage'); setParams(params, { replace: true }); } };
+  const special = com.type !== 'NORMAL';
+  const showMenu = !isGlobal && (member || isAdmin);
   const toggleMute = async () => {
     try { c.setData(await api(`/communities/${com.id}/mute`, { method: 'POST', body: { muted: !com.muted } })); toast(com.muted ? 'Notifications on' : 'Muted'); } catch (e) { toast(e.message); }
   };
@@ -48,6 +74,7 @@ export default function Community({ tab = 'posts' }) {
             <button className="icon-btn mobile-only" style={{ color: '#fff', marginLeft: -10 }} onClick={() => nav(-1)} aria-label="Back"><ArrowLeft size={22} /></button>
             <span className="spacer" />
             {member && <button className="icon-btn" style={{ color: '#fff' }} onClick={toggleMute} aria-label={com.muted ? 'Unmute notifications' : 'Mute notifications'}>{com.muted ? <BellOff size={21} /> : <Bell size={21} />}</button>}
+            {showMenu && <button className="icon-btn" style={{ color: '#fff' }} onClick={() => setMenu(true)} aria-label="Community options"><MoreVertical size={21} /></button>}
           </div>
           <div className="row" style={{ gap: 14, alignItems: 'center' }}>
             <span className="c-icon" style={{ color: com.color }}>{isGlobal ? <Megaphone size={28} /> : com.iconUrl ? <img src={com.iconUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : com.name[0]}</span>
@@ -87,6 +114,10 @@ export default function Community({ tab = 'posts' }) {
         </div>
       </div>
 
+      {com.hidden && (
+        <div className="hidden-banner" role="status"><EyeOff size={16} />Hidden by an admin. Only iSteer admins can see this community.
+          {isAdmin && <button className="btn btn-sm btn-secondary" onClick={() => setHidden(false)}>Unhide</button>}</div>
+      )}
       {!member && !isGlobal ? (
         <div className="page"><div className="card"><Empty icon={Lock} title="Members only" text={com.myStatus === 'PENDING' ? 'Your request is with the admin. You can see posts and chat once it\'s approved.' : 'Join to see posts and chat. An admin approves every new member.'} /></div></div>
       ) : tab === 'messages' && !isGlobal ? (
@@ -95,7 +126,21 @@ export default function Community({ tab = 'posts' }) {
         <Posts com={com} canModerate={canModerate} onMembers={() => setMembers(true)} />
       )}
 
-      {members && <MembersSheet com={com} canAdd={member && !isGlobal} onClose={() => setMembers(false)} />}
+      {members && <MembersSheet com={com} canAdd={member && !isGlobal} startTab={members === 'requests' && com.canManage ? 'requests' : 'members'}
+        onClose={closeMembers} onChanged={() => { c.reload(); changed(); }} />}
+      {menu && (
+        <Sheet title={com.name} onClose={() => setMenu(false)}>
+          <div className="col" style={{ gap: 4 }}>
+            {(member || isAdmin) && <button className="btn btn-ghost sheet-item" onClick={() => { setMenu(false); setMembers('members'); }}><Users size={20} />Members</button>}
+            {com.canManage && <button className="btn btn-ghost sheet-item" onClick={() => { setMenu(false); setMembers('requests'); }}><UserPlus size={20} />Join requests</button>}
+            {isAdmin && !special && (com.hidden
+              ? <button className="btn btn-ghost sheet-item" onClick={() => setHidden(false)}><Eye size={20} />Unhide community</button>
+              : <button className="btn btn-ghost sheet-item" onClick={() => setHidden(true)}><EyeOff size={20} />Hide community</button>)}
+            {member && <button className="btn btn-ghost sheet-item" style={{ color: 'var(--danger)' }} onClick={leave}><LogOut size={20} />Leave community</button>}
+            {isAdmin && !special && <button className="btn btn-ghost sheet-item" style={{ color: 'var(--danger)' }} onClick={remove}><Trash2 size={20} />Delete community</button>}
+          </div>
+        </Sheet>
+      )}
       {viewer !== null && <StoryViewer groups={com.stories} startGroup={viewer} onClose={() => setViewer(null)} />}
     </>
   );
@@ -119,6 +164,7 @@ function Posts({ com, canModerate, onMembers }) {
           <span className="btn btn-primary btn-sm">Post</span>
         </button>
       )}
+      {com.newMembers?.length > 0 && <NewJoiners list={com.newMembers} className="mobile-only" />}
       {posts.loading && !posts.data && <Loading />}
       {posts.data?.length === 0 && <div className="card"><Empty icon={MessageSquare} title="No posts yet" text={canPost ? 'Be the first to share something.' : 'Announcements will show up here.'} /></div>}
       {posts.data?.map((p) => <PostCard key={p.id} post={p} onChange={update} canModerate={canModerate} onDelete={() => posts.setData((d) => d.filter((x) => x.id !== p.id))} />)}
@@ -139,6 +185,7 @@ function Posts({ com, canModerate, onMembers }) {
             ))}
           </div>
         )}
+        {com.newMembers?.length > 0 && <NewJoiners list={com.newMembers} />}
         {upcoming.length > 0 && (
           <div className="card card-pad col">
             <h2>Upcoming</h2>
@@ -236,17 +283,69 @@ function Messages({ com }) {
   );
 }
 
-function MembersSheet({ com, canAdd, onClose }) {
+const NEW_DAYS = 14;
+const isNew = (at) => at && Date.now() - new Date(at).getTime() < NEW_DAYS * 864e5;
+const ROLE_LABEL = { OWNER: 'Owner', MODERATOR: 'Admin' };
+
+function NewJoiners({ list, className = '' }) {
+  return (
+    <div className={`card card-pad col ${className}`}>
+      <div className="row" style={{ gap: 8 }}><Sparkles size={18} style={{ color: 'var(--brand)' }} /><h2>New joiners</h2><span className="xs muted">last {NEW_DAYS} days</span></div>
+      <div className="hscroll" style={{ gap: 12 }}>
+        {list.map((m) => (
+          <Link key={m.user.id} to={`/u/${m.user.username}`} className="col" style={{ alignItems: 'center', gap: 4, width: 64, color: 'var(--ink)' }}>
+            <Avatar user={m.user} size={48} />
+            <span className="xs bold ellipsis" style={{ maxWidth: 64 }}>{m.user.fullName.split(' ')[0]}</span>
+            <span className="xs muted">{ago(m.joinedAt)}</span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MembersSheet({ com, canAdd, startTab = 'members', onClose, onChanged }) {
+  const { user: me, isAdmin } = useAuth();
   const list = useAsync(() => api(`/communities/${com.id}/members`), [com.id]);
+  const requests = useAsync(() => (com.canManage ? api(`/communities/${com.id}/requests`) : Promise.resolve([])), [com.id, com.canManage]);
+  const [tab, setTab] = useState(startTab);
   const [adding, setAdding] = useState(false);
   const [sel, setSel] = useState([]);
+  const [acting, setActing] = useState(null); // member whose menu is open
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const myRole = list.data?.find((m) => m.user.id === me.id)?.role;
+  const iAmOwner = isAdmin || myRole === 'OWNER';
+
   const add = async () => {
-    try { await api(`/communities/${com.id}/members`, { method: 'POST', body: { userIds: sel.map((u) => u.id) } }); toast('Sent to admin for approval'); setAdding(false); setSel([]); }
-    catch (e) { toast(e.message); }
+    try {
+      await api(`/communities/${com.id}/members`, { method: 'POST', body: { userIds: sel.map((u) => u.id) } });
+      toast(com.canManage ? 'Added. Approve them under Join requests.' : 'Sent to the community admins for approval');
+      setAdding(false); setSel([]); requests.reload();
+    } catch (e) { toast(e.message); }
   };
+  const run = async (fn, ok) => {
+    setBusy(true);
+    try { await fn(); toast(ok); list.reload(); requests.reload(); onChanged?.(); setActing(null); }
+    catch (e) { toast(e.message); } finally { setBusy(false); }
+  };
+  const setRole = (m, role, ok) => run(() => api(`/communities/${com.id}/members/${m.user.id}`, { method: 'PATCH', body: { role } }), ok);
+  const kick = (m) => {
+    if (!window.confirm(`Remove ${m.user.fullName} from ${com.name}?`)) return;
+    run(() => api(`/communities/${com.id}/members/${m.user.id}`, { method: 'DELETE' }), `${m.user.fullName.split(' ')[0]} was removed`);
+  };
+  const decide = (r, approve) => run(() => api(`/communities/${com.id}/requests/${r.user.id}/${approve ? 'approve' : 'reject'}`, { method: 'POST' }),
+    approve ? `${r.user.fullName.split(' ')[0]} can now see ${com.name}` : 'Request declined');
+  const makeOwner = (m) => {
+    if (!window.confirm(`Make ${m.user.fullName} the owner of ${com.name}? You will become an admin.`)) return;
+    setRole(m, 'OWNER', `${m.user.fullName.split(' ')[0]} is now the owner`);
+  };
+  const canAct = (m) => com.canManage && m.user.id !== me.id && m.role !== 'OWNER' && (m.role !== 'MODERATOR' || iAmOwner);
+  const pending = requests.data?.length || 0;
+
   return (
-    <Sheet title={adding ? 'Add members' : `${com.memberCount} members`} onClose={onClose}>
+    <>
+    <Sheet title={adding ? 'Add members' : com.name} onClose={acting ? undefined : onClose}>
       {adding ? (
         <div className="col">
           <UserPicker selected={sel} setSelected={setSel} excludeIds={(list.data || []).map((m) => m.user.id)} />
@@ -254,17 +353,62 @@ function MembersSheet({ com, canAdd, onClose }) {
         </div>
       ) : (
         <div className="col">
-          {canAdd && <button className="btn btn-soft" onClick={() => setAdding(true)}><UserPlus size={18} />Add people</button>}
-          {list.loading && <Loading />}
-          {list.data?.map((m) => (
-            <Link key={m.user.id} to={`/u/${m.user.username}`} onClick={onClose} className="row" style={{ color: 'var(--ink)' }}>
-              <Avatar user={m.user} size={42} />
-              <span className="col grow" style={{ gap: 0 }}><span className="small bold">{m.user.fullName}</span><span className="xs muted">{m.user.designation || '@' + m.user.username}</span></span>
-              {m.role !== 'MEMBER' && <span className="badge badge-brand">{m.role === 'OWNER' ? 'Creator' : 'Moderator'}</span>}
-            </Link>
-          ))}
+          {com.canManage && (
+            <div className="seg" role="tablist">
+              <button role="tab" aria-selected={tab === 'members'} onClick={() => setTab('members')}>Members · {com.memberCount}</button>
+              <button role="tab" aria-selected={tab === 'requests'} onClick={() => setTab('requests')}>Requests{pending ? ` · ${pending}` : ''}</button>
+            </div>
+          )}
+          {tab === 'members' && (
+            <>
+              {canAdd && <button className="btn btn-soft" onClick={() => setAdding(true)}><UserPlus size={18} />Add people</button>}
+              {list.loading && !list.data && <Loading />}
+              {list.data?.map((m) => (
+                <div key={m.user.id} className="row">
+                  <Link to={`/u/${m.user.username}`} onClick={onClose} className="row grow" style={{ color: 'var(--ink)', minWidth: 0 }}>
+                    <Avatar user={m.user} size={42} />
+                    <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                      <span className="small bold ellipsis">{m.user.fullName}{m.user.id === me.id ? ' (you)' : ''}</span>
+                      <span className="xs muted ellipsis">{m.user.designation || '@' + m.user.username}</span>
+                    </span>
+                  </Link>
+                  {isNew(m.joinedAt) && m.role === 'MEMBER' && <span className="badge badge-new">New</span>}
+                  {ROLE_LABEL[m.role] && <span className={`badge ${m.role === 'OWNER' ? 'badge-owner' : 'badge-brand'}`}>{ROLE_LABEL[m.role]}</span>}
+                  {canAct(m) && <button className="icon-btn" aria-label={`Options for ${m.user.fullName}`} onClick={() => setActing(m)}><MoreVertical size={18} /></button>}
+                </div>
+              ))}
+            </>
+          )}
+          {tab === 'requests' && (
+            <>
+              {requests.loading && !requests.data && <Loading />}
+              {requests.data?.length === 0 && <Empty icon={UserPlus} text="No one is waiting to join." />}
+              {requests.data?.map((r) => (
+                <div key={r.user.id} className="row">
+                  <Avatar user={r.user} size={42} />
+                  <span className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                    <span className="small bold ellipsis">{r.user.fullName}</span>
+                    <span className="xs muted ellipsis">{r.addedBy ? `Added by ${r.addedBy.fullName}` : 'Asked to join'} · {ago(r.requestedAt)}</span>
+                  </span>
+                  <button className="icon-btn" disabled={busy} aria-label={`Decline ${r.user.fullName}`} onClick={() => decide(r, false)}><X size={19} /></button>
+                  <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => decide(r, true)}><Check size={16} />Approve</button>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       )}
     </Sheet>
+      {acting && (
+        <Sheet title={acting.user.fullName} onClose={() => setActing(null)}>
+          <div className="col" style={{ gap: 4 }}>
+            {acting.role === 'MEMBER' && <button className="btn btn-ghost sheet-item" disabled={busy} onClick={() => setRole(acting, 'MODERATOR', `${acting.user.fullName.split(' ')[0]} is now an admin`)}><ShieldCheck size={20} />Make community admin</button>}
+            {acting.role === 'MODERATOR' && <button className="btn btn-ghost sheet-item" disabled={busy} onClick={() => setRole(acting, 'MEMBER', 'Admin rights removed')}><ShieldOff size={20} />Remove as admin</button>}
+            {iAmOwner && <button className="btn btn-ghost sheet-item" disabled={busy} onClick={() => makeOwner(acting)}><Crown size={20} />Make owner</button>}
+            <button className="btn btn-ghost sheet-item" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => kick(acting)}><UserMinus size={20} />Remove from community</button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

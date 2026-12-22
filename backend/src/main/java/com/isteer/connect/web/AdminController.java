@@ -24,6 +24,16 @@ public class AdminController {
     @GetMapping("/communities")
     public List<Dto.PendingCommunity> pending() { return communities.pendingCommunities(); }
 
+    /** Every live community, including hidden ones (for hide / delete). */
+    @GetMapping("/communities/all")
+    public List<Dto.CommunitySummary> all() { return communities.allForAdmin(Me.id()); }
+
+    @PatchMapping("/communities/{id}")
+    public ResponseEntity<Void> setHidden(@PathVariable Long id, @RequestBody Dto.HiddenReq r) { communities.setHidden(id, r.hidden()); return ResponseEntity.noContent().build(); }
+
+    @DeleteMapping("/communities/{id}")
+    public ResponseEntity<Void> deleteCommunity(@PathVariable Long id) { communities.delete(id); return ResponseEntity.noContent().build(); }
+
     @PostMapping("/communities/{id}/approve")
     public ResponseEntity<Void> approve(@PathVariable Long id) { communities.approveCommunity(id, Me.id()); return ResponseEntity.noContent().build(); }
 

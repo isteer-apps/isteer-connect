@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -33,6 +34,17 @@ public class StoryController {
 
     @PostMapping("/{id}/reply")
     public Dto.DmDto reply(@PathVariable Long id, @Valid @RequestBody Dto.BodyReq r) { return dms.replyToStory(id, Me.id(), r.body()); }
+
+    @PostMapping("/{id}/like")
+    public Map<String, Boolean> like(@PathVariable Long id) {
+        if (stories.like(id, Me.id(), true)) {
+            try { dms.replyToStory(id, Me.id(), "\u2764\ufe0f Liked your story"); } catch (Exception ignored) { /* the like still counts */ }
+        }
+        return Map.of("liked", true);
+    }
+
+    @DeleteMapping("/{id}/like")
+    public Map<String, Boolean> unlike(@PathVariable Long id) { stories.like(id, Me.id(), false); return Map.of("liked", false); }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) { AuthUser u = Me.get(); stories.delete(id, u.id(), u.admin()); return ResponseEntity.noContent().build(); }

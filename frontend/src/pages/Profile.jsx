@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
-import { MessageCircle, Settings, Trophy, CalendarDays, Briefcase, Gem } from 'lucide-react';
+import { MessageCircle, Trophy, CalendarDays, Briefcase, Gem, CircleDashed, Image as ImageIcon, X } from 'lucide-react';
+import Sheet from '../components/Sheet';
+import { APP_VERSION } from '../config/brand';
 import TopBar from '../components/TopBar';
 import Avatar, { Stone } from '../components/Avatar';
 import StoryViewer from '../components/StoryViewer';
@@ -25,6 +27,8 @@ export default function Profile() {
   const p = useAsync(() => api(`/users/${username}`), [username]);
   const ach = useAsync(() => api(`/users/${username}/achievements`), [username]);
   const [viewer, setViewer] = useState(null);
+  const [picMenu, setPicMenu] = useState(false);
+  const [bigPic, setBigPic] = useState(false);
   const achRef = useRef();
   useEffect(() => { if (loc.hash === '#achievements' && ach.data) setTimeout(() => achRef.current?.scrollIntoView({ behavior: 'smooth' }), 100); }, [loc.hash, ach.data]);
 
@@ -37,6 +41,12 @@ export default function Profile() {
     const g = await api(`/users/${u.username}/stories`);
     if (g?.stories?.length) setViewer({ groups: [g], start: 0 });
   };
+  // Tap on the photo: story + photo -> ask; only one of them -> open it; nothing -> do nothing.
+  const onAvatar = () => {
+    if (u.hasActiveStory && u.avatarUrl) setPicMenu(true);
+    else if (u.hasActiveStory) openActive();
+    else if (u.avatarUrl) setBigPic(true);
+  };
   const openAchievement = (idx) => {
     const list = ach.data;
     setViewer({ groups: [{ key: 'ach', kind: 'USER', user: u, stories: list.slice(idx).concat(list.slice(0, idx)).map((s) => ({ ...s, seen: true })) }], start: 0, archive: true });
@@ -44,11 +54,11 @@ export default function Profile() {
 
   return (
     <>
-      <TopBar title={mine ? 'Profile' : u.fullName} back={!mine} right={mine ? <Link to="/settings" className="icon-btn" aria-label="Settings"><Settings size={22} /></Link> : undefined} />
+      <TopBar title={mine ? 'Profile' : u.fullName} back={!mine} right={mine ? <span /> : undefined} />
       <div className="page">
         <section className="profile-head">
           <div style={{ position: 'relative' }}>
-            <Avatar user={u} size={116} ring={u.hasActiveStory} seen={false} stone onClick={u.hasActiveStory ? openActive : undefined} />
+            <Avatar user={u} size={116} ring={u.hasActiveStory} seen={false} stone onClick={u.hasActiveStory || u.avatarUrl ? onAvatar : undefined} />
           </div>
           <div className="col" style={{ alignItems: 'center', gap: 4 }}>
             <h1>{u.fullName}</h1>
@@ -107,7 +117,27 @@ export default function Profile() {
             <p className="xs muted">Your stone updates automatically on your work anniversary. Joining dates are set by HR.</p>
           </section>
         )}
+        {mine && (
+          <footer className="app-credit" aria-label="About this app">
+            <span>iSteer Connect · v{APP_VERSION}</span>
+            <span>Built with <span className="heart" aria-label="love">❤️</span> by Murari</span>
+          </footer>
+        )}
       </div>
+      {picMenu && (
+        <Sheet title={u.fullName} onClose={() => setPicMenu(false)}>
+          <div className="col" style={{ gap: 6 }}>
+            <button className="btn btn-ghost sheet-item" onClick={() => { setPicMenu(false); openActive(); }}><CircleDashed size={20} />See story</button>
+            <button className="btn btn-ghost sheet-item" onClick={() => { setPicMenu(false); setBigPic(true); }}><ImageIcon size={20} />View profile picture</button>
+          </div>
+        </Sheet>
+      )}
+      {bigPic && (
+        <div className="pic-view" role="dialog" aria-label={`${u.fullName}'s profile picture`} onClick={() => setBigPic(false)}>
+          <button className="icon-btn" aria-label="Close" style={{ position: 'absolute', top: 'calc(12px + var(--safe-t, 0px))', right: 12, color: '#fff' }}><X size={26} /></button>
+          <img src={fileUrl(u.avatarUrl)} alt={u.fullName} draggable={false} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()} />
+        </div>
+      )}
       {viewer && <StoryViewer groups={viewer.groups} startGroup={viewer.start} onClose={() => setViewer(null)} onDeleted={() => { ach.reload(); p.reload(); }} />}
     </>
   );

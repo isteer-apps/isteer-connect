@@ -69,6 +69,7 @@ public class Jobs {
     public void cleanup() {
         otps.deleteOlderThan(Instant.now().minus(Duration.ofDays(2)));
         refreshTokens.purge(Instant.now());
+        jdbc.update("delete from notifications where read_at is not null and read_at < now() - interval '2 days'");
     }
 
     static String ordinal(int n) {

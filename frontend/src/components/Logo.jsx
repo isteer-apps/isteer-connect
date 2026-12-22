@@ -2,10 +2,10 @@ import { useId } from 'react';
 import wordmark from '../assets/wordmark.png';
 
 // The iSteer triangle mark, drawn as vector so it stays sharp at any size.
-export function Mark({ className, style, title = 'iSteer' }) {
+export function Mark({ className, style, title = 'iSteer', animate = false }) {
   const id = useId().replace(/:/g, '');
   return (
-    <svg className={className} style={style} viewBox="0 0 142 136" role="img" aria-label={title}>
+    <svg className={(className || '') + (animate ? ' mark-anim' : '')} style={style} viewBox="0 0 142 136" role="img" aria-label={title}>
       <defs>
         <linearGradient id={`dk${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1B709C" /><stop offset="1" stopColor="#125C7E" /></linearGradient>
         <linearGradient id={`or${id}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#F79A45" /><stop offset=".6" stopColor="#F6853C" /><stop offset="1" stopColor="#F37B30" /></linearGradient>

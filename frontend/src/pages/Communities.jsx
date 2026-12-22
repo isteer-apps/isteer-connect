@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search, Users, Clock } from 'lucide-react';
 import TopBar from '../components/TopBar';
@@ -9,6 +9,7 @@ import { useToast } from '../state/toast';
 import { plural } from '../lib/plural';
 
 export default function Communities() {
+  useEffect(() => { window.dispatchEvent(new Event('communities:changed')); }, []);
   const nav = useNavigate();
   const toast = useToast();
   const list = useAsync(() => api('/communities'), []);

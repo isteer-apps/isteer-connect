@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useDebounce } from '../lib/useDebounce';
 import { Search, X, Check } from 'lucide-react';
 import Avatar from './Avatar';
 import { api } from '../api/client';
@@ -6,10 +7,12 @@ import { api } from '../api/client';
 export default function UserPicker({ selected, setSelected, excludeIds = [] }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
+  const dq = useDebounce(q.trim(), 300);
   useEffect(() => {
-    const t = setTimeout(() => api(`/users?q=${encodeURIComponent(q)}&limit=20`).then(setResults).catch(() => {}), 200);
-    return () => clearTimeout(t);
-  }, [q]);
+    const ctrl = new AbortController();
+    api(`/users?q=${encodeURIComponent(dq)}&limit=20`, { signal: ctrl.signal }).then(setResults).catch(() => {});
+    return () => ctrl.abort();
+  }, [dq]);
   const has = (u) => selected.some((s) => s.id === u.id);
   const toggle = (u) => setSelected(has(u) ? selected.filter((s) => s.id !== u.id) : [...selected, u]);
   return (

@@ -50,7 +50,7 @@ public class PostService {
     public List<Dto.PostDto> feed(Long me, Long before) {
         Set<Long> ids = new HashSet<>();
         members.findByUserId(me).stream().filter(CommunityMember::isApproved)
-                .filter(m -> m.getCommunity().getStatus() == CommunityStatus.ACTIVE).forEach(m -> ids.add(m.getCommunity().getId()));
+                .filter(m -> m.getCommunity().getStatus() == CommunityStatus.ACTIVE && !m.getCommunity().isHidden()).forEach(m -> ids.add(m.getCommunity().getId()));
         ids.add(communities.global().getId());
         return assembler.many(posts.feed(ids, before == null ? Long.MAX_VALUE : before, PageRequest.of(0, 25)), me);
     }

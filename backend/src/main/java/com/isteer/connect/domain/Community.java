@@ -29,6 +29,8 @@ public class Community {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "approved_by")
     private User approvedBy;
+    /** Hidden by an iSteer admin: invisible to everyone except admins. */
+    private boolean hidden;
 
     public boolean isGlobal() { return type == Enums.CommunityType.GLOBAL; }
 }

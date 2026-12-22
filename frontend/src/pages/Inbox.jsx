@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import TopBar from '../components/TopBar';
+import ContactAdmin from '../components/ContactAdmin';
 import Avatar from '../components/Avatar';
 import { Empty, Loading } from '../components/Bits';
 import { api } from '../api/client';
@@ -13,7 +14,10 @@ export default function Inbox() {
     <>
       <TopBar title="Messages" back />
       <div className="page">
-        <h1 className="desktop-only">Messages</h1>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <h1 className="desktop-only">Messages</h1>
+          <ContactAdmin className="btn btn-soft btn-sm" />
+        </div>
         {list.loading && !list.data && <Loading />}
         {list.data?.length === 0 && <div className="card"><Empty icon={MessageCircle} title="No messages yet" text="Replies to your stories and direct messages show up here." /></div>}
         <div className="card" style={{ overflow: 'hidden' }}>

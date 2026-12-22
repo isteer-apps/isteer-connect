@@ -40,6 +40,9 @@ public class MeController {
         return users.search(q, limit);
     }
 
+    @GetMapping("/users/admins")
+    public List<Dto.UserSummary> admins() { return users.admins(); }
+
     @GetMapping("/users/{username}")
     public Dto.Profile profile(@PathVariable String username) { return users.profile(username); }
 

@@ -55,15 +55,20 @@ public final class Dto {
     // ---------- communities ----------
     public record CommunitySummary(Long id, String slug, String name, String description, String color, String iconUrl,
                                    Enums.CommunityType type, Enums.CommunityStatus status, long memberCount,
-                                   Enums.MemberStatus myStatus, Enums.MemberRole myRole, long newPosts) {}
+                                   Enums.MemberStatus myStatus, Enums.MemberRole myRole, long newPosts, boolean hidden) {}
     public record CommunityDetail(Long id, String slug, String name, String description, String color, String iconUrl,
                                   Enums.CommunityType type, Enums.CommunityStatus status, long memberCount,
                                   Enums.MemberStatus myStatus, Enums.MemberRole myRole, boolean muted, long unreadMessages,
-                                  List<UserSummary> membersPreview, List<StoryGroup> stories) {}
+                                  List<UserSummary> membersPreview, List<StoryGroup> stories, boolean hidden, boolean canManage,
+                                  List<NewMember> newMembers) {}
+    /** Someone who joined a community recently (shown as "New joiners"). */
+    public record NewMember(UserSummary user, Instant joinedAt) {}
+    public record RoleReq(@NotNull Enums.MemberRole role) {}
+    public record HiddenReq(boolean hidden) {}
     public record CreateCommunityReq(@NotBlank @Size(min = 3, max = 60) String name, @Size(max = 300) String description,
                                      @Pattern(regexp = "#[0-9A-Fa-f]{6}") String color, @Size(max = 500) String iconUrl,
                                      List<Long> memberIds) {}
-    public record MemberDto(UserSummary user, Enums.MemberRole role) {}
+    public record MemberDto(UserSummary user, Enums.MemberRole role, Instant joinedAt) {}
     public record UserIdsReq(@NotEmpty List<Long> userIds) {}
     public record MuteReq(boolean muted) {}
 
@@ -83,18 +88,18 @@ public final class Dto {
 
     // ---------- messages ----------
     public record MessageDto(Long id, Long communityId, Long threadPostId, UserSummary author, String body, List<Media> media, Instant createdAt) {}
-    public record SendReq(@Size(max = 4000) String body, @Valid @Size(max = 4) List<Media> media) {}
+    public record SendReq(@Size(max = 4000) String body, @Valid @Size(max = 10) List<Media> media) {}
     public record ThreadSummary(PostDto post, long replyCount, Instant lastReplyAt, List<MessageDto> lastReplies) {}
     public record ThreadDto(PostDto post, List<MessageDto> replies) {}
 
     // ---------- stories ----------
     public record StoryDto(Long id, UserSummary author, CommunityRef community, String mediaUrl, Enums.MediaType mediaType,
-                           String text, String bgColor, Instant createdAt, Instant expiresAt, boolean seen, Long viewCount) {}
+                           String text, String bgColor, Instant createdAt, Instant expiresAt, boolean seen, Long viewCount, boolean liked) {}
     public record StoryGroup(String key, String kind, UserSummary user, CommunityRef community, List<StoryDto> stories, boolean allSeen) {}
     public record StoriesRes(List<StoryGroup> groups) {}
     public record CreateStoryReq(@Size(max = 500) String mediaUrl, @NotNull Enums.MediaType mediaType, @Size(max = 300) String text,
                                  @Pattern(regexp = "#[0-9A-Fa-f]{6}") String bgColor, Long communityId) {}
-    public record Viewer(UserSummary user, Instant viewedAt) {}
+    public record Viewer(UserSummary user, Instant viewedAt, boolean liked) {}
     public record BodyReq(@NotBlank @Size(max = 2000) String body) {}
 
     // ---------- direct messages ----------

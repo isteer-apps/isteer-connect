@@ -13,6 +13,11 @@ public interface StoryViewRepo extends JpaRepository<StoryView, Long> {
     @Query("select v.storyId from StoryView v where v.viewer.id = :uid and v.storyId in :ids")
     List<Long> seen(Long uid, Collection<Long> ids);
 
+    @Query("select v.storyId from StoryView v where v.viewer.id = :uid and v.liked = true and v.storyId in :ids")
+    List<Long> liked(Long uid, Collection<Long> ids);
+
+    java.util.Optional<StoryView> findByStoryIdAndViewerId(Long storyId, Long viewerId);
+
     @Query("select v.storyId, count(v) from StoryView v where v.storyId in :ids group by v.storyId")
     List<Object[]> counts(Collection<Long> ids);
 

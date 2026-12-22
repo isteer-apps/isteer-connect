@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useDebounce } from '../lib/useDebounce';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, Users } from 'lucide-react';
 import TopBar from '../components/TopBar';
@@ -10,15 +11,22 @@ export default function People() {
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || '');
   const [res, setRes] = useState({ users: [], communities: [] });
+  const dq = useDebounce(q.trim(), 300);
+  const [allCommunities, setAllCommunities] = useState(null);
+  // Community list changes rarely: load it once and filter on the phone.
+  useEffect(() => { api('/communities').then(setAllCommunities).catch(() => setAllCommunities([])); }, []);
   useEffect(() => {
-    const t = setTimeout(() => {
-      setParams(q ? { q } : {}, { replace: true });
-      Promise.all([api(`/users?q=${encodeURIComponent(q)}&limit=40`), api('/communities')])
-        .then(([users, cs]) => setRes({ users, communities: q ? cs.filter((c) => c.type !== 'GLOBAL' && c.name.toLowerCase().includes(q.toLowerCase())) : [] }))
-        .catch(() => {});
-    }, 200);
-    return () => clearTimeout(t);
-  }, [q]);
+    setParams(dq ? { q: dq } : {}, { replace: true });
+    const ctrl = new AbortController(); // a newer search cancels the older one
+    api(`/users?q=${encodeURIComponent(dq)}&limit=40`, { signal: ctrl.signal })
+      .then((users) => setRes((r) => ({ ...r, users })))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [dq]);
+  useEffect(() => {
+    const k = dq.toLowerCase();
+    setRes((r) => ({ ...r, communities: k && allCommunities ? allCommunities.filter((c) => c.type !== 'GLOBAL' && c.name.toLowerCase().includes(k)) : [] }));
+  }, [dq, allCommunities]);
   return (
     <>
       <TopBar title="People" back />

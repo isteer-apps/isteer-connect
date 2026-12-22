@@ -18,6 +18,26 @@ export function Lightbox({ items, start, onClose }) {
   );
 }
 
+// Instagram-style sizing: one photo or video keeps its own shape, but never taller
+// than 4:5 (portrait) or wider than 1.91:1 (landscape). Until it loads we reserve a square.
+const MIN_RATIO = 4 / 5;
+const MAX_RATIO = 1.91;
+const clampRatio = (w, h) => (!w || !h ? 1 : Math.min(MAX_RATIO, Math.max(MIN_RATIO, w / h)));
+
+function Single({ m, onOpen }) {
+  const [ratio, setRatio] = useState(1);
+  return (
+    <div className="media-single" style={{ aspectRatio: String(ratio) }}
+      onClick={() => m.mediaType !== 'VIDEO' && onOpen()} data-zoom={m.mediaType !== 'VIDEO'}>
+      {m.mediaType === 'VIDEO'
+        ? <video src={fileUrl(m.url)} controls playsInline preload="metadata" controlsList="nodownload" poster={m.posterUrl ? fileUrl(m.posterUrl) : undefined}
+            onLoadedMetadata={(e) => setRatio(clampRatio(e.target.videoWidth, e.target.videoHeight))} />
+        : <img src={fileUrl(m.url)} alt={m.alt || ''} loading="lazy" decoding="async"
+            onLoad={(e) => setRatio(clampRatio(e.target.naturalWidth, e.target.naturalHeight))} />}
+    </div>
+  );
+}
+
 export default function MediaGrid({ media = [] }) {
   const [open, setOpen] = useState(null);
   const visual = media.filter((m) => m.mediaType !== 'FILE');
@@ -25,7 +45,8 @@ export default function MediaGrid({ media = [] }) {
   const shown = visual.slice(0, 4);
   return (
     <>
-      {shown.length > 0 && (
+      {shown.length === 1 && <Single m={shown[0]} onOpen={() => setOpen(0)} />}
+      {shown.length > 1 && (
         <div className={`media-grid n${shown.length}`}>
           {shown.map((m, idx) => (
             <div key={m.url} onClick={() => m.mediaType !== 'VIDEO' && setOpen(idx)} style={{ cursor: m.mediaType === 'VIDEO' ? 'default' : 'zoom-in' }}>

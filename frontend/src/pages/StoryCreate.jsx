@@ -66,7 +66,13 @@ export default function StoryCreate() {
         {mode !== 'pick' && (
           <div className="sv-bottom" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
             {mode === 'text' && <div className="row" style={{ gap: 8, justifyContent: 'center' }}>{BGS.map((c) => <button key={c} aria-label={`Background ${c}`} onClick={() => setBg(c)} style={{ width: 30, height: 30, borderRadius: 15, background: c, border: bg === c ? '3px solid #fff' : '2px solid rgba(255,255,255,.5)' }} />)}</div>}
-            {mode === 'media' && <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a caption" aria-label="Caption" maxLength={200} />}
+            {mode === 'media' && (
+              <div className="sv-caption-box">
+                <textarea value={text} rows={1} maxLength={200} placeholder="Add a caption…" aria-label="Caption"
+                  onChange={(e) => { setText(e.target.value); const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 132) + 'px'; }} />
+                {text.length > 150 && <span className="xs" style={{ opacity: .8, alignSelf: 'flex-end' }}>{200 - text.length}</span>}
+              </div>
+            )}
             <div className="row">
               <label className="sr-only" htmlFor="sc">Share to</label>
               <select id="sc" value={communityId} onChange={(e) => setCommunityId(e.target.value)} className="input" style={{ height: 46, background: 'rgba(0,0,0,.35)', color: '#fff', borderColor: 'rgba(255,255,255,.4)', borderRadius: 23 }}>
