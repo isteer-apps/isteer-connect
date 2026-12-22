@@ -8,6 +8,7 @@ import { useAuth } from '../state/auth';
 import { api } from '../api/client';
 import CreateMenu from './CreateMenu';
 import InstallBanner from './InstallBanner';
+import { MessagesIcon } from './TopBar';
 import Genie from './Genie';
 
 const SIDEBAR_KEY = 'isteer.sidebar.collapsed';
@@ -45,6 +46,7 @@ export default function AppShell() {
   }, [nav]);
 
   const hideBottom = /^\/(c\/[^/]+\/(messages|thread)|dm\/)/.test(loc.pathname);
+  const isDm = loc.pathname.startsWith('/dm/');
 
   return (
     <div className="shell">
@@ -59,7 +61,7 @@ export default function AppShell() {
           <NavLink to="/" end className="side-link" title="Home"><Home size={20} /><span className="side-text">Home</span></NavLink>
           <NavLink to="/stories" className="side-link" title="Stories"><CircleDashed size={20} /><span className="side-text">Stories</span></NavLink>
           <NavLink to="/c/global" className="side-link" title="iSteer Global"><Megaphone size={20} /><span className="side-text">iSteer Global</span></NavLink>
-          <NavLink to="/messages" className="side-link" title="Messages"><MessageCircle size={20} /><span className="side-text">Messages</span>{unread.dms > 0 && <span className="count side-count">{unread.dms}</span>}</NavLink>
+          <NavLink to="/messages" className="side-link" title="Messages"><MessageCircle size={20} /><span className="side-text">Messages</span>{unread.dms + (unread.chats || 0) > 0 && <span className="count side-count">{unread.dms + (unread.chats || 0)}</span>}</NavLink>
           <NavLink to="/people" className="side-link" title="People"><Users size={20} /><span className="side-text">People</span></NavLink>
           <NavLink to="/notifications" className="side-link" title="Notifications"><Bell size={20} /><span className="side-text">Notifications</span>{unread.notifications > 0 && <span className="count side-count">{unread.notifications}</span>}</NavLink>
           <button className="side-link side-genie" onClick={() => setGenie(true)} title="Genie"><Sparkles size={20} /><span className="side-text">Genie</span></button>
@@ -97,9 +99,10 @@ export default function AppShell() {
           <div className="spacer" />
           <button className="btn btn-primary btn-sm" onClick={() => setCreate(true)}><Plus size={16} />Create</button>
           <NavLink to="/notifications" className="icon-btn" aria-label="Notifications"><Bell size={20} />{unread.notifications > 0 && <span className="dot">{unread.notifications}</span>}</NavLink>
+          <MessagesIcon unread={unread} size={20} />
           <button className="icon-btn" aria-label="Sign out" onClick={signOut}><LogOut size={19} /></button>
         </div>
-        <InstallBanner />
+        {!isDm && <InstallBanner />}
         <Outlet context={{ openCreate: () => setCreate(true), openGenie: () => setGenie(true) }} />
       </div>
 

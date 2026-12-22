@@ -103,13 +103,16 @@ public final class Dto {
     public record BodyReq(@NotBlank @Size(max = 2000) String body) {}
 
     // ---------- direct messages ----------
-    public record DmDto(Long id, UserSummary author, String body, List<Media> media, Long storyId, Instant createdAt) {}
+    public record DmDto(Long id, UserSummary author, String body, List<Media> media, Long storyId, Instant createdAt,
+                        Instant deliveredAt, Instant readAt, List<Long> likedBy) {}
+    /** One row of the Communities tab in the inbox. */
+    public record CommunityChat(CommunityRef community, MessageDto lastMessage, long unread, boolean muted) {}
     public record Conversation(UserSummary user, DmDto lastMessage, long unread) {}
     public record ConversationDetail(UserSummary user, List<DmDto> messages) {}
 
     // ---------- notifications ----------
     public record NotificationDto(Long id, String type, String title, String body, String link, UserSummary actor, boolean read, Instant createdAt) {}
-    public record Unread(long notifications, long dms) {}
+    public record Unread(long notifications, long dms, long chats) {}
     public record PushSubReq(@NotBlank @Size(max = 1000) String endpoint, @NotBlank String p256dh, @NotBlank String auth, @Size(max = 300) String userAgent,
                              @Pattern(regexp = "CONNECT|PULSE|PULSE_ADMIN") String app) {}
     public record PushUnsubReq(@NotBlank String endpoint) {}

@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.1.122326 — 23 Dec 2026
+
+### Instagram-style messages
+- Home now shows only stories and posts (events, celebrations and suggestions moved out of the feed).
+- New paper-plane message icon next to the bell (phone and laptop) with an unread badge for people + community chats.
+- Inbox has two tabs: **Personal** (one-to-one chats) and **Communities** (every community chat you're in, newest first). Search, blue dot for unread, "You: …", "Seen 2m", time ago, muted icon. "New message" picks any colleague.
+- One-to-one chat redesigned: blue/grey bubbles, grouped messages, profile header, day separators, time under each group.
+- Ticks on your messages: ✓ sent, ✓✓ delivered (their app is open), blue ✓✓ seen, plus "Seen" under the last read message. Updates live.
+- Like any message: double-tap / double-click, or the heart button on laptop. Both people can like; the heart shows on the bubble and updates live.
+
+### Under the hood
+- Migration `V4__inbox.sql`: `direct_messages.delivered_at`, `dm_likes` table.
+- New endpoints: `GET /api/inbox/communities`, `POST /api/dm/{username}/read`, `POST/DELETE /api/dm/messages/{id}/like`. `GET /api/notifications/unread` now also returns `chats` and marks waiting messages delivered.
+- Live events: `dm_status` (delivered/read) and `dm_like`.
+- Tests: `scripts/inbox_test.py` (19), `scripts/ui_inbox_walkthrough.py` (13, two people).
+
 ## v2.0.122126 — 22 Dec 2026
 
 ### Layout

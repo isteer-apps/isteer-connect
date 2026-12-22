@@ -25,6 +25,7 @@ public class InboxController {
     private final NotificationRepo notifications;
     private final PushSubscriptionRepo pushSubs;
     private final DmService dms;
+    private final com.isteer.connect.service.MessageService chatService;
     private final Views views;
 
     @GetMapping("/notifications")
@@ -35,7 +36,23 @@ public class InboxController {
     }
 
     @GetMapping("/notifications/unread")
-    public Dto.Unread unread() { Long me = Me.id(); return new Dto.Unread(notifications.countByUserIdAndReadAtIsNull(me), dms.unread(me)); }
+    public Dto.Unread unread() {
+        Long me = Me.id();
+        dms.markDelivered(me); // the app is open, so waiting messages count as delivered
+        return new Dto.Unread(notifications.countByUserIdAndReadAtIsNull(me), dms.unread(me), chatService.unreadChats(me));
+    }
+
+    @GetMapping("/inbox/communities")
+    public List<Dto.CommunityChat> communityChats() { return chatService.inbox(Me.id()); }
+
+    @PostMapping("/dm/{username}/read")
+    public ResponseEntity<Void> read(@PathVariable String username) { dms.markRead(username, Me.id()); return ResponseEntity.noContent().build(); }
+
+    @PostMapping("/dm/messages/{id}/like")
+    public Dto.DmDto like(@PathVariable Long id) { return dms.like(id, Me.id(), true); }
+
+    @DeleteMapping("/dm/messages/{id}/like")
+    public Dto.DmDto unlike(@PathVariable Long id) { return dms.like(id, Me.id(), false); }
 
     @PostMapping("/notifications/read-all")
     @Transactional

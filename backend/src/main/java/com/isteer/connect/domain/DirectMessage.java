@@ -25,6 +25,7 @@ public class DirectMessage {
     private String body;
     private Instant createdAt = Instant.now();
     private Instant readAt;
+    private Instant deliveredAt;
 
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "dm_media", joinColumns = @JoinColumn(name = "dm_id"))

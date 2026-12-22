@@ -1,5 +1,5 @@
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { ArrowLeft, Bell, Search, Sparkles } from 'lucide-react';
+import { ArrowLeft, Bell, Search, Sparkles, Send } from 'lucide-react';
 import { Logo } from './Logo';
 import { useAuth } from '../state/auth';
 
@@ -20,8 +20,19 @@ export default function TopBar({ title, back, right, brand = false, always = fal
           <Link to="/notifications" className="icon-btn" aria-label={`Notifications${unread.notifications ? `, ${unread.notifications} new` : ''}`}>
             <Bell size={22} />{unread.notifications > 0 && <span className="dot">{unread.notifications > 9 ? '9+' : unread.notifications}</span>}
           </Link>
+          <MessagesIcon unread={unread} />
         </>
       ))}
     </header>
+  );
+}
+
+/** Instagram-style paper plane that opens the inbox. Badge = unread chats (people + communities). */
+export function MessagesIcon({ unread, size = 22 }) {
+  const n = (unread?.dms || 0) + (unread?.chats || 0);
+  return (
+    <Link to="/messages" className="icon-btn msg-icon" aria-label={`Messages${n ? `, ${n} unread` : ''}`}>
+      <Send size={size} style={{ transform: 'rotate(15deg) translate(-1px, 1px)' }} />{n > 0 && <span className="dot">{n > 9 ? '9+' : n}</span>}
+    </Link>
   );
 }

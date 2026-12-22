@@ -2,6 +2,7 @@ package com.isteer.connect.service;
 
 import com.isteer.connect.common.ApiException;
 import com.isteer.connect.domain.*;
+import com.isteer.connect.repo.MemberRepo;
 import com.isteer.connect.repo.MessageRepo;
 import com.isteer.connect.repo.UserRepo;
 import com.isteer.connect.web.dto.Dto;
@@ -24,6 +25,30 @@ public class MessageService {
     private final Views views;
     private final Realtime realtime;
     private final Notifier notifier;
+    private final MemberRepo members;
+
+    /** Inbox → Communities tab: every chat I'm in, newest activity first. */
+    @Transactional(readOnly = true)
+    public List<Dto.CommunityChat> inbox(Long me) {
+        List<Dto.CommunityChat> out = new ArrayList<>();
+        for (CommunityMember m : members.findByUserId(me)) {
+            Community c = m.getCommunity();
+            if (!m.isApproved() || c.isGlobal() || c.isHidden() || c.getStatus() != Enums.CommunityStatus.ACTIVE) continue;
+            List<Message> last = messages.chat(c.getId(), Long.MAX_VALUE, PageRequest.of(0, 1));
+            Dto.MessageDto lastDto = last.isEmpty() ? null : assembler.messages(last).get(0);
+            Instant since = m.getLastReadMessagesAt() == null ? Instant.EPOCH : m.getLastReadMessagesAt();
+            long unread = messages.unread(c.getId(), since, me);
+            out.add(new Dto.CommunityChat(views.ref(c), lastDto, unread, m.isMuted()));
+        }
+        out.sort(Comparator.comparing((Dto.CommunityChat x) -> x.lastMessage() == null ? Instant.EPOCH : x.lastMessage().createdAt()).reversed());
+        return out;
+    }
+
+    /** How many community chats have something I haven't read (for the message icon badge). */
+    @Transactional(readOnly = true)
+    public long unreadChats(Long me) {
+        return inbox(me).stream().filter(x -> x.unread() > 0 && !x.muted()).count();
+    }
 
     @Transactional(readOnly = true)
     public List<Dto.MessageDto> chat(Long communityId, Long me, boolean admin, Long before) {

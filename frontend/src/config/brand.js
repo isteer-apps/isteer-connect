@@ -8,7 +8,7 @@ export const BRAND = {
 };
 
 /** Shown on your own profile. Bump on every release. */
-export const APP_VERSION = '2.0.122126';
+export const APP_VERSION = '2.1.122326';
 
 // Absolute backend origin when the API is NOT proxied through the same host.
 // Leave empty when Vercel rewrites /api and /files to the backend.

@@ -8,7 +8,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [config, setConfig] = useState({ allowedDomain: 'isteer.com', vapidPublicKey: null });
   const [ready, setReady] = useState(false);
-  const [unread, setUnread] = useState({ notifications: 0, dms: 0 });
+  const [unread, setUnread] = useState({ notifications: 0, dms: 0, chats: 0 });
 
   const loadMe = useCallback(async () => {
     const me = await api('/me');
@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
     startRealtime();
     refreshUnread();
     const off = subscribe('/user/queue/events', (evt) => {
-      if (evt?.type === 'notification' || evt?.type === 'dm') refreshUnread();
+      if (evt?.type === 'notification' || evt?.type === 'dm' || evt?.type === 'message') refreshUnread();
       window.dispatchEvent(new CustomEvent('isteer:event', { detail: evt }));
     });
     const onFocus = () => refreshUnread();

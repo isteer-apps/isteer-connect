@@ -21,6 +21,17 @@ public interface DirectMessageRepo extends JpaRepository<DirectMessage, Long> {
     long countByRecipientIdAndReadAtIsNull(Long uid);
 
     @Modifying
+    @Query("update DirectMessage d set d.deliveredAt = :now where d.recipient.id = :me and d.sender.id = :other and d.deliveredAt is null")
+    int markDeliveredFrom(Long me, Long other, Instant now);
+
+    @Query("select distinct d.sender.id from DirectMessage d where d.recipient.id = :me and d.deliveredAt is null")
+    List<Long> undeliveredSenders(Long me);
+
+    @Modifying
+    @Query("update DirectMessage d set d.deliveredAt = :now where d.recipient.id = :me and d.deliveredAt is null")
+    int markAllDelivered(Long me, Instant now);
+
+    @Modifying
     @Query("update DirectMessage d set d.readAt = :now where d.recipient.id = :me and d.sender.id = :other and d.readAt is null")
     int markRead(Long me, Long other, Instant now);
 }

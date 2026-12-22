@@ -1,7 +1,7 @@
 {
   "name": "isteer-connect-web",
   "private": true,
-  "version": "2.0.122126",
+  "version": "2.1.122326",
   "type": "module",
   "scripts": {
     "dev": "vite",
